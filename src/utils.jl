@@ -7,10 +7,19 @@ end
     Kernels for GPU computation
 =#
 
-@kernel function _transfer_to_map!(dest, to_map, src)
-    k = @index(Global, Linear)
-    @inbounds begin
-        Atomix.@atomic dest[to_map[k]] += src[k]
+# Assembly of the condensed matrix of K1sAuglagKKTSystem, from the maps
+# (dptr, hptr, jptr) returned by `MadCore.build_condensed_aug_symbolic`.
+@kernel function _transfer_hessian_kernel!(y, @Const(ptr), @Const(x))
+    index = @index(Global)
+    @inbounds i, j = ptr[index]
+    @inbounds y[i] += x[j]
+end
+
+@kernel function _transfer_jtsj_kernel!(y, @Const(ptr), @Const(ptrptr), @Const(x), @Const(s))
+    index = @index(Global)
+    @inbounds for index2 in ptrptr[index]:(ptrptr[index + 1] - 1)
+        i, (j, k, l) = ptr[index2]
+        y[i] += s[j] * x[k] * x[l]
     end
 end
 

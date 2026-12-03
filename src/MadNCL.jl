@@ -7,12 +7,12 @@ import SparseArrays: sparsevec, nonzeros
 import SparseArrays: SparseMatrixCSC
 import Printf: @printf
 import NLPModels
+import MadCore
 import MadNLPCore
-import MadNLPCore: AbstractExecutionStats, getStatus
+import MadCore: AbstractExecutionStats, getStatus
 
-# CUDA related deps
-import Atomix
-import KernelAbstractions: @kernel, @index
+# GPU kernels
+import KernelAbstractions: @kernel, @index, @Const
 
 export madncl
 

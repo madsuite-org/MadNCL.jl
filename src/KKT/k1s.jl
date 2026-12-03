@@ -29,7 +29,7 @@ descent direction as
 ```
 
 """
-struct K1sAuglagKKTSystem{T, VT, MT, VI, VI32, LS, EXT, VD1, VD2} <: MadNLPCore.AbstractKKTSystem{T, VT, MT, MadNLPCore.ExactHessian{T, VT}}
+struct K1sAuglagKKTSystem{T, VT, MT, VI, VI32, LS, EXT, VD1, VD2} <: MadCore.AbstractKKTSystem{T, VT, MT, MadCore.ExactHessian{T, VT}}
     hess_callback::VT
     jac_callback::VT
     reg::VT
@@ -53,11 +53,11 @@ struct K1sAuglagKKTSystem{T, VT, MT, VI, VI32, LS, EXT, VD1, VD2} <: MadNLPCore.
     # Condensed system
     aug_com::MT
     # Hessian
-    hess_raw::MadNLPCore.SparseMatrixCOO{T,Int32,VT, VI32}
+    hess_raw::MadCore.SparseMatrixCOO{T,Int32,VT, VI32}
     hess_com::MT
     hess_csc_map::Union{Nothing, VI}
     # Jacobian
-    jac_raw::MadNLPCore.SparseMatrixCOO{T,Int32,VT, VI32}
+    jac_raw::MadCore.SparseMatrixCOO{T,Int32,VT, VI32}
     jt_csc::MT
     jt_csc_map::Union{Nothing, VI}
     # LinearSolver
@@ -78,13 +78,17 @@ struct K1sAuglagKKTSystem{T, VT, MT, VI, VI32, LS, EXT, VD1, VD2} <: MadNLPCore.
 end
 
 # Build KKT system directly from SparseCallback
-function MadNLPCore.create_kkt_system(
+function MadCore.create_kkt_system(
     ::Type{K1sAuglagKKTSystem},
-    cb::MadNLPCore.SparseCallback{T,VT},
+    cb::MadCore.SparseCallback{T,VT},
     linear_solver::Type;
-    opt_linear_solver=MadNLPCore.default_options(linear_solver),
-    hessian_approximation=MadNLPCore.ExactHessian,
-    qn_options=MadNLPCore.QuasiNewtonOptions(),
+    opt_linear_solver=MadCore.default_options(linear_solver),
+    hessian_approximation=MadCore.ExactHessian,
+    qn_options=MadCore.QuasiNewtonOptions(),
+    kkt_scaler::MadCore.AbstractScaler=MadCore.NoScaler(),
+    primal_shift=0.0,
+    dual_shift=0.0,
+    kkt_ordering::MadCore.AbstractOrdering=MadCore.DefaultOrdering(),
 ) where {T,VT}
     nlp = cb.nlp
     nr = nlp.nr
@@ -107,13 +111,13 @@ function MadNLPCore.create_kkt_system(
     end
 
     # Evaluate sparsity pattern
-    jac_sparsity_I = MadNLPCore.create_array(cb, Int32, cb.nnzj)
-    jac_sparsity_J = MadNLPCore.create_array(cb, Int32, cb.nnzj)
-    MadNLPCore._jac_sparsity_wrapper!(cb, jac_sparsity_I, jac_sparsity_J)
+    jac_sparsity_I = MadCore.create_array(cb, Int32, cb.nnzj)
+    jac_sparsity_J = MadCore.create_array(cb, Int32, cb.nnzj)
+    MadCore.jac_sparsity_callback!(cb, jac_sparsity_I, jac_sparsity_J)
 
-    quasi_newton = MadNLPCore.create_quasi_newton(hessian_approximation, cb, n)
-    hess_sparsity_I, hess_sparsity_J = MadNLPCore.build_hessian_structure(cb, hessian_approximation)
-    MadNLPCore.force_lower_triangular!(hess_sparsity_I,hess_sparsity_J)
+    quasi_newton = MadCore.create_quasi_newton(hessian_approximation, cb, n; options=qn_options)
+    hess_sparsity_I, hess_sparsity_J = MadCore.build_hessian_structure(cb, hessian_approximation)
+    MadCore.force_lower_triangular!(hess_sparsity_I,hess_sparsity_J)
 
     # Build augmented KKT system without regularized variable r
     pr_diag_reduced = VT(undef, n_tot)
@@ -145,40 +149,39 @@ function MadNLPCore.create_kkt_system(
     hess_x_I = hess_sparsity_I[1:cb.nnzh - nr]
     hess_x_J = hess_sparsity_J[1:cb.nnzh - nr]
     hess = VT(undef, nnz_hess)
-    hess_raw = MadNLPCore.SparseMatrixCOO(
+    hess_raw = MadCore.SparseMatrixCOO(
         nx, nx,
         hess_x_I,
         hess_x_J,
         hess,
     )
-    hess_com, hess_csc_map = MadNLPCore.coo_to_csc(hess_raw)
+    hess_com, hess_csc_map = MadCore.coo_to_csc(hess_raw)
     # Jacobian
     # N.B: we build the transpose of the Jacobian matrix as it
     #      is easier to assemble the condensed matrix afterwards.
     nnz_jac = cb.nnzj - nr
     jac = VT(undef, nnz_jac)
-    jac_transpose_coo = MadNLPCore.SparseMatrixCOO(
+    jac_transpose_coo = MadCore.SparseMatrixCOO(
         nx, m,
         jac_sparsity_J[1:nnz_jac],
         jac_sparsity_I[1:nnz_jac],
         jac,
     )
-    jt_csc, jt_csc_map = MadNLPCore.coo_to_csc(jac_transpose_coo)
+    jt_csc, jt_csc_map = MadCore.coo_to_csc(jac_transpose_coo)
 
     # Symbolic analysis for condensed system.
-    aug_com, dptr, hptr, jptr = MadNLPCore.build_condensed_aug_symbolic(
+    aug_com, dptr, hptr, jptr = MadCore.build_condensed_aug_symbolic(
             hess_com,
             jt_csc
     )
 
     # The condensed matrix is definite: no dual block.
-    MadNLPCore.set_block_structure!(opt_linear_solver, size(aug_com, 1), 0)
-    _linear_solver = MadNLPCore.create_linear_solver(
-        linear_solver,
-        aug_com; opt = opt_linear_solver
-    )
+    _linear_solver = MadCore.LinearSolverBarrier(MadCore.create_kkt_linear_solver(
+        linear_solver, aug_com, size(aug_com, 1);
+        opt = opt_linear_solver, kkt_scaler, primal_shift, dual_shift, kkt_ordering,
+    ))
 
-    ext = MadNLPCore.get_sparse_condensed_ext(VT, hess_com, jptr, jt_csc_map, hess_csc_map)
+    ext = MadCore.get_sparse_condensed_ext(VT, hess_com, jptr, jt_csc_map, hess_csc_map)
     etc = Dict{Symbol, Any}()
     return K1sAuglagKKTSystem(
             hess_callback, jac_callback,
@@ -198,17 +201,17 @@ function MadNLPCore.create_kkt_system(
     )
 end
 
-MadNLPCore.num_variables(kkt::K1sAuglagKKTSystem) = length(kkt.pr_diag)
-MadNLPCore.get_jacobian(kkt::K1sAuglagKKTSystem) = kkt.jac_callback
-MadNLPCore.get_hessian(kkt::K1sAuglagKKTSystem) = kkt.hess_callback
+MadCore.num_variables(kkt::K1sAuglagKKTSystem) = length(kkt.pr_diag)
+MadCore.get_jacobian(kkt::K1sAuglagKKTSystem) = kkt.jac_callback
+MadCore.get_hessian(kkt::K1sAuglagKKTSystem) = kkt.hess_callback
 
-function MadNLPCore.is_inertia_correct(kkt::K1sAuglagKKTSystem, num_pos, num_zero, num_neg)
+function MadCore.is_inertia_correct(kkt::K1sAuglagKKTSystem, num_pos, num_zero, num_neg)
     return (num_zero == 0) && (num_pos == size(kkt.aug_com, 1))
 end
 
-MadNLPCore.block_structure(kkt::K1sAuglagKKTSystem) = (size(kkt.aug_com, 1), 0)
+MadCore.block_structure(kkt::K1sAuglagKKTSystem) = (size(kkt.aug_com, 1), 0)
 
-function MadNLPCore.initialize!(kkt::K1sAuglagKKTSystem{T}) where T
+function MadCore.initialize!(kkt::K1sAuglagKKTSystem{T}) where T
     fill!(kkt.reg, one(T))
     fill!(kkt.pr_diag, one(T))
     fill!(kkt.du_diag, zero(T))
@@ -220,25 +223,25 @@ function MadNLPCore.initialize!(kkt::K1sAuglagKKTSystem{T}) where T
     fill!(nonzeros(kkt.hess_com), zero(T)) # so that mul! in the initial primal-dual solve has no effect
 end
 
-function MadNLPCore.compress_jacobian!(kkt::K1sAuglagKKTSystem)
+function MadCore.compress_jacobian!(kkt::K1sAuglagKKTSystem)
     ns = length(kkt.ind_ineq)
     # Update values in COO matrix
     kkt.jac_raw.V[1:kkt.nnz_jac] .= @view kkt.jac_callback[1:kkt.nnz_jac]
     # Transfer to CSC
-    MadNLPCore.transfer!(kkt.jt_csc, kkt.jac_raw, kkt.jt_csc_map)
+    MadCore.transfer!(kkt.jt_csc, kkt.jac_raw, kkt.jt_csc_map)
 end
 
-function MadNLPCore.compress_hessian!(kkt::K1sAuglagKKTSystem)
+function MadCore.compress_hessian!(kkt::K1sAuglagKKTSystem)
     nr = kkt.nr
     # Update values in COO matrix
     kkt.hess_raw.V[1:kkt.nnz_hess] .= @view kkt.hess_callback[1:kkt.nnz_hess]
     # Update ρ
     kkt.ρk .= @view kkt.hess_callback[kkt.nnz_hess+1:kkt.nnz_hess+nr]
     # Transfer to CSC
-    MadNLPCore.transfer!(kkt.hess_com, kkt.hess_raw, kkt.hess_csc_map)
+    MadCore.transfer!(kkt.hess_com, kkt.hess_raw, kkt.hess_csc_map)
 end
 
-function MadNLPCore.jtprod!(y::AbstractVector, kkt::K1sAuglagKKTSystem, x::AbstractVector)
+function MadCore.jtprod!(y::AbstractVector, kkt::K1sAuglagKKTSystem, x::AbstractVector)
     nx, nr, ns = kkt.nx, kkt.nr, length(kkt.ind_ineq)
     jtx = view(kkt.buffer1, 1:nx)
     mul!(jtx, kkt.jt_csc, x)
@@ -253,14 +256,14 @@ function MadNLPCore.jtprod!(y::AbstractVector, kkt::K1sAuglagKKTSystem, x::Abstr
     return y
 end
 
-function MadNLPCore.build_condensed_aug_coord!(kkt::K1sAuglagKKTSystem{T,VT,MT}) where {T, VT, MT <: SparseMatrixCSC{T}}
-    MadNLPCore._build_condensed_aug_coord!(
+function MadCore.build_condensed_aug_coord!(kkt::K1sAuglagKKTSystem{T,VT,MT}) where {T, VT, MT <: SparseMatrixCSC{T}}
+    MadCore.build_condensed_aug_coord!(
         kkt.aug_com, kkt.pr_diag_reduced, kkt.hess_com, kkt.jt_csc, kkt.diag_buffer,
         kkt.dptr, kkt.hptr, kkt.jptr
     )
 end
 
-function MadNLPCore.build_kkt!(kkt::K1sAuglagKKTSystem)
+function MadCore.build_kkt!(kkt::K1sAuglagKKTSystem)
     nx, nr, ns = kkt.nx, kkt.nr, length(kkt.ind_ineq)
     Σx = @view kkt.pr_diag[1:nx]
     Σr = @view kkt.pr_diag[nx+1:nx+nr]
@@ -273,11 +276,11 @@ function MadNLPCore.build_kkt!(kkt::K1sAuglagKKTSystem)
     kkt.diag_buffer[kkt.ind_eq] .= kkt.θk[kkt.ind_eq]
     kkt.diag_buffer[kkt.ind_ineq] .= kkt.θk[kkt.ind_ineq] .* Σs ./ (Σs .+ kkt.θk[kkt.ind_ineq])
 
-    MadNLPCore.build_condensed_aug_coord!(kkt)
+    MadCore.build_condensed_aug_coord!(kkt)
 end
 
-function MadNLPCore.solve_kkt!(kkt::K1sAuglagKKTSystem{T}, w::MadNLPCore.AbstractKKTVector) where T
-    MadNLPCore.reduce_rhs!(w.xp_lr, MadNLPCore.dual_lb(w), kkt.l_diag, w.xp_ur, MadNLPCore.dual_ub(w), kkt.u_diag)
+function MadCore.solve_kkt!(kkt::K1sAuglagKKTSystem{T}, w::MadCore.AbstractKKTVector) where T
+    MadCore.reduce_rhs!(w.xp_lr, MadCore.dual_lb(w), kkt.l_diag, w.xp_ur, MadCore.dual_ub(w), kkt.u_diag)
 
     nx, nr, ns = kkt.nx, kkt.nr, length(kkt.ind_ineq)
     n, m = kkt.n, kkt.m
@@ -289,7 +292,7 @@ function MadNLPCore.solve_kkt!(kkt::K1sAuglagKKTSystem{T}, w::MadNLPCore.Abstrac
     dx = kkt.buffer3           # size (nx)
 
     # Unpack right-hand-side
-    w_ = MadNLPCore.full(w)
+    w_ = MadCore.full(w)
     wx = view(w_, 1:nx)
     wr = view(w_, nx+1:nx+nr)
     ws = view(w_, nx+nr+1:nx+nr+ns)
@@ -306,7 +309,7 @@ function MadNLPCore.solve_kkt!(kkt::K1sAuglagKKTSystem{T}, w::MadNLPCore.Abstrac
     dy[kkt.ind_ineq] .= (kkt.θk[kkt.ind_ineq] .* ds) ./ (Σs .+ kkt.θk[kkt.ind_ineq])
     mul!(dx, kkt.jt_csc, dy, one(T), one(T))
 
-    MadNLPCore.solve_linear_system!(kkt.linear_solver, dx)
+    MadCore.solve_linear_system!(kkt.linear_solver, dx)
 
     # Unpack solution
     # Δx
@@ -320,24 +323,24 @@ function MadNLPCore.solve_kkt!(kkt::K1sAuglagKKTSystem{T}, w::MadNLPCore.Abstrac
     # Δr
     wr .= (wr .- wy) ./ θk
 
-    MadNLPCore.finish_aug_solve!(kkt, w)
+    MadCore.finish_aug_solve!(kkt, w)
     return w
 end
 
-function mul!(w::MadNLPCore.AbstractKKTVector{T}, kkt::K1sAuglagKKTSystem, v::MadNLPCore.AbstractKKTVector, alpha = one(T), beta = zero(T)) where {T}
+function mul!(w::MadCore.AbstractKKTVector{T}, kkt::K1sAuglagKKTSystem, v::MadCore.AbstractKKTVector, alpha = one(T), beta = zero(T)) where {T}
     n, m = kkt.n, kkt.m
     nx, nr, ns = kkt.nx, kkt.nr, length(kkt.ind_ineq)
     ρk = kkt.ρk
     # Unpack vector x
-    vx = view(MadNLPCore.full(v), 1:nx)
-    vr = view(MadNLPCore.full(v), nx+1:nx+nr)
-    vs = view(MadNLPCore.full(v), nx+nr+1:nx+nr+ns)
-    vy = view(MadNLPCore.full(v), nx+nr+ns+1:nx+nr+ns+m)
+    vx = view(MadCore.full(v), 1:nx)
+    vr = view(MadCore.full(v), nx+1:nx+nr)
+    vs = view(MadCore.full(v), nx+nr+1:nx+nr+ns)
+    vy = view(MadCore.full(v), nx+nr+ns+1:nx+nr+ns+m)
     # Unpack vector w
-    wx = view(MadNLPCore.full(w), 1:nx)
-    wr = view(MadNLPCore.full(w), nx+1:nx+nr)
-    ws = view(MadNLPCore.full(w), nx+nr+1:nx+nr+ns)
-    wy = view(MadNLPCore.full(w), nx+nr+ns+1:nx+nr+ns+m)
+    wx = view(MadCore.full(w), 1:nx)
+    wr = view(MadCore.full(w), nx+1:nx+nr)
+    ws = view(MadCore.full(w), nx+nr+1:nx+nr+ns)
+    wy = view(MadCore.full(w), nx+nr+ns+1:nx+nr+ns+m)
 
     wy_ineq = view(wy, kkt.ind_ineq)
     vy_ineq = view(vy, kkt.ind_ineq)
@@ -352,7 +355,7 @@ function mul!(w::MadNLPCore.AbstractKKTVector{T}, kkt::K1sAuglagKKTSystem, v::Ma
     wy_ineq .-= alpha .* vs
     wy .+= alpha .* vr
 
-    MadNLPCore._kktmul!(w,v,kkt.reg,kkt.du_diag,kkt.l_lower,kkt.u_lower,kkt.l_diag,kkt.u_diag, alpha, beta)
+    MadCore.kktmul!(w,v,kkt.reg,kkt.du_diag,kkt.l_lower,kkt.u_lower,kkt.l_diag,kkt.u_diag, alpha, beta)
     return w
 end
 
