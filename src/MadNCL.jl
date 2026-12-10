@@ -7,12 +7,12 @@ import SparseArrays: sparsevec, nonzeros
 import SparseArrays: SparseMatrixCSC
 import Printf: @printf
 import NLPModels
-import MadNLP
-import MadNLP: AbstractExecutionStats, getStatus
+import MadCore
+import MadNLPCore
+import MadCore: AbstractExecutionStats, getStatus
 
-# CUDA related deps
-import Atomix
-import KernelAbstractions: @kernel, @index
+# GPU kernels
+import KernelAbstractions: @kernel, @index, @Const
 
 export madncl
 
@@ -25,6 +25,6 @@ include("KKT/k2r.jl")
 
 include("solver.jl")
 
-MadNLP.madsuite(::Val{:madncl}, args...; kwargs...) = madncl(args...; kwargs...)
+MadNLPCore.madsuite(::Val{:madncl}, args...; kwargs...) = madncl(args...; kwargs...)
 
 end
