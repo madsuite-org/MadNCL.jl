@@ -1,7 +1,7 @@
 name = "MadNCL"
 uuid = "434a0bcb-5a7c-42b2-a9d3-9e3f760e7af0"
-authors = ["fpacaud <francoispacaud8@gmail.com>", "amontoison <amontoison@anl.gov>"]
 version = "0.2.5"
+authors = ["fpacaud <francoispacaud8@gmail.com>", "amontoison <amontoison@anl.gov>"]
 
 [deps]
 KernelAbstractions = "63c18a36-062a-441e-b654-da1e3ab1ce7c"
@@ -16,15 +16,11 @@ SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
 [weakdeps]
 CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
 
+[sources]
+cuMadNLP = {rev = "master", subdir = "cuMadNLP", url = "https://github.com/madsuite-org/MadNLP.jl"}
+
 [extensions]
 MadNCLCUDAExt = "CUDA"
-
-[sources]
-MadCore = {url = "https://github.com/madsuite-org/MadNLP.jl", rev = "master", subdir = "MadCore"}
-MadNLPCore = {url = "https://github.com/madsuite-org/MadNLP.jl", rev = "master", subdir = "MadNLPCore"}
-MadNLP = {url = "https://github.com/madsuite-org/MadNLP.jl", rev = "master", subdir = "MadNLP"}
-MadNLPTests = {url = "https://github.com/madsuite-org/MadNLP.jl", rev = "master", subdir = "MadNLPTests"}
-cuMadNLP = {url = "https://github.com/madsuite-org/MadNLP.jl", rev = "master", subdir = "cuMadNLP"}
 
 [compat]
 CUDA = "6"
@@ -33,17 +29,17 @@ FiniteDiff = "2.27.0"
 JuMP = "1.30"
 KernelAbstractions = "0.9, 0.10"
 LinearAlgebra = "1.10"
+MadCore = "0.12"
 MadNLP = "0.12"
 MadNLPCore = "0.12"
-MadCore = "0.12"
 MadNLPTests = "0.6.2"
-cuMadNLP = "0.12"
 NLPModels = "0.21.9"
 NLPModelsJuMP = "0.13"
 Printf = "1.10"
 Random = "1.10"
 SparseArrays = "1.10"
 Test = "1.10"
+cuMadNLP = "0.12"
 julia = "1.10"
 
 [extras]
