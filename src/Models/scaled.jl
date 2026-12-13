@@ -76,6 +76,7 @@ function ScaledModel(
         y0=NLPModels.get_y0(nlp) .* scaling_obj ./ scaling_cons,
         nnzj=NLPModels.get_nnzj(nlp),
         nnzh=NLPModels.get_nnzh(nlp),
+        hess_available=NLPModels.get_hess_available(nlp),
         ncon=m,
         lcon=NLPModels.get_lcon(nlp) .* scaling_cons,
         ucon=NLPModels.get_ucon(nlp) .* scaling_cons,

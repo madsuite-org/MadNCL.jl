@@ -56,8 +56,7 @@ results = madncl(
 
 ## JuMP
 
-MadNCL does not yet provide an extension for [MathOptInterface.jl](https://github.com/jump-dev/MathOptInterface.jl), but a JuMP model can be wrapped
-as a `MathOptNLPModel` using [NLPModelsJuMP.jl](https://github.com/JuliaSmoothOptimizers/NLPModelsJuMP.jl).
+Load NLPModelsJuMP to use `MadNCL.Optimizer` with JuMP.
 
 ```julia
 using JuMP
@@ -65,15 +64,15 @@ using NLPModelsJuMP
 using MadNCL
 using MadNLP
 
-jm = Model()
+jm = Model(MadNCL.Optimizer)
 x0 = [10, 10, 10, 10]
 @variable(jm, x[i = 1:4], start = x0[i])
 @constraint(jm, x[1]^2 - x[2] - x[4]^2 == 0)
 @constraint(jm, x[2] - x[1]^3 - x[3]^2 == 0)
 @objective(jm, Min, -x[1])
 
-nlp = MathOptNLPModel(jm)
-results = madncl(nlp)
+optimize!(jm)
+value.(x)
 ```
 
 ## GPU support
