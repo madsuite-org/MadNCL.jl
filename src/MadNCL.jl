@@ -16,6 +16,13 @@ import KernelAbstractions: @kernel, @index, @Const
 
 export madncl
 
+"""
+    MadNCL.Optimizer
+
+JuMP optimizer for MadNCL, available when NLPModelsJuMP is loaded.
+"""
+global Optimizer
+
 include("utils.jl")
 include("Models/ncl.jl")
 include("Models/scaled.jl")

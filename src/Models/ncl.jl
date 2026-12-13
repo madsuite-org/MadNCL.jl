@@ -55,6 +55,7 @@ function NCLModel(
     x0 = NLPModels.get_x0(nlp)
     r0 = fill!(similar(VT, nr), resid)
 
+    has_hessian = NLPModels.get_hess_available(nlp)
     meta = NLPModels.NLPModelMeta{T, VT}(
         nvar;
         lvar=vcat(lvarx, lvarr),
@@ -62,7 +63,8 @@ function NCLModel(
         x0=vcat(x0, r0),
         y0=NLPModels.get_y0(nlp),
         nnzj=NLPModels.get_nnzj(nlp) + nr,
-        nnzh=NLPModels.get_nnzh(nlp) + nr,
+        nnzh=has_hessian ? NLPModels.get_nnzh(nlp) + nr : 0,
+        hess_available=has_hessian,
         ncon=nr,
         lcon=NLPModels.get_lcon(nlp),
         ucon=NLPModels.get_ucon(nlp),

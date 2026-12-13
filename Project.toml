@@ -15,12 +15,17 @@ SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
 
 [weakdeps]
 CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
+MathOptInterface = "b8f27783-ece8-5eb3-8dc8-9495eed66fee"
+NLPModelsJuMP = "792afdf1-32c1-5681-94e0-d7bf7a5df49e"
+SolverCore = "ff4d7338-4cf1-434d-91df-b86cb86fb843"
 
 [sources]
+NLPModelsJuMP = {rev = "main", url = "https://github.com/JuliaSmoothOptimizers/NLPModelsJuMP.jl"}
 cuMadNLP = {rev = "master", subdir = "cuMadNLP", url = "https://github.com/madsuite-org/MadNLP.jl"}
 
 [extensions]
 MadNCLCUDAExt = "CUDA"
+MadNCLNLPModelsJuMPExt = ["NLPModelsJuMP", "MathOptInterface", "SolverCore"]
 
 [compat]
 CUDA = "6"
@@ -33,10 +38,12 @@ MadCore = "0.12"
 MadNLP = "0.12"
 MadNLPCore = "0.12"
 MadNLPTests = "0.6.2"
+MathOptInterface = "1.56"
 NLPModels = "0.21.9"
-NLPModelsJuMP = "0.13"
+NLPModelsJuMP = "0.16"
 Printf = "1.10"
 Random = "1.10"
+SolverCore = "0.3.9"
 SparseArrays = "1.10"
 Test = "1.10"
 cuMadNLP = "0.12"

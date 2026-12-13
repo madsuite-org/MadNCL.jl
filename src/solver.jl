@@ -336,13 +336,13 @@ function extrapolation!(solver::NCLSolver{T}) where T
     end
 end
 
-function solve!(solver::NCLSolver{T}) where T
+function solve!(solver::NCLSolver{T}; verbose=solver.options.verbose) where T
     n, m = solver.n, solver.m
     ncl = solver.ncl
     ipm = solver.ipm
     options = solver.options
 
-    options.verbose && _introduce(n, m)
+    verbose && _introduce(n, m)
 
     # Parameters
     ### Penalty ρ
@@ -380,9 +380,9 @@ function solve!(solver::NCLSolver{T}) where T
     du_feas = get_inf_du(solver)
 
     is_extrapolated = false
-    options.verbose && _log_header()
+    verbose && _log_header()
     flag = " "
-    options.verbose && _log_iter(0, flag, 0, ipm.obj_val, pr_feas, du_feas, η, μ, ncl.ρk[])
+    verbose && _log_iter(0, flag, 0, ipm.obj_val, pr_feas, du_feas, η, μ, ncl.ρk[])
 
     iter = 1
     while iter <= options.max_auglag_iter
@@ -438,7 +438,7 @@ function solve!(solver::NCLSolver{T}) where T
 
         # Log evolution
         ipm_iter = ipm.cnt.k
-        options.verbose && _log_iter(iter, flag, ipm_iter, obj_val, pr_feas, du_feas, η, μ, ncl.ρk[])
+        verbose && _log_iter(iter, flag, ipm_iter, obj_val, pr_feas, du_feas, η, μ, ncl.ρk[])
 
         # Check convergence
         if (

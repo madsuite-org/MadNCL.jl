@@ -236,9 +236,11 @@ end
     model = Model()
     @variable(model, 0.0 <= x[1:3])
     @constraint(model, x[1] + x[2] + x[3] == 1.0)
-    @objective(model, Max, x[1] + 2*x[2] + 3*x[3])
+    @objective(model, Min, x[1] + 2*x[2] + 3*x[3])
 
     nlp = NLPModelsJuMP.MathOptNLPModel(model)
+    # Exercise native maximization directly, since NLPModelsJuMP converts JuMP models to minimization.
+    nlp.meta = NLPModels.NLPModelMeta(nlp.meta; minimize=false)
     results = MadNCL.madncl(nlp; print_level=MadNLP.ERROR)
 
     @test results.status == MadNLP.SOLVE_SUCCEEDED
@@ -249,6 +251,8 @@ end
     @test results.multipliers_L[2] ≈ -1.0 rtol=1e-6
     @test results.multipliers_L[3] ≈ 0.0 atol=1e-6
 end
+
+include("nlpmodelsjump.jl")
 
 if CUDA.has_cuda()
     include("cuda_wrapper.jl")
