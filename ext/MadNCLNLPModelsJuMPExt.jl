@@ -19,13 +19,11 @@ const STATUSES = Dict(
     MadNLPCore.MAXIMUM_ITERATIONS_EXCEEDED => :max_iter,
 )
 
-function madncl(nlp; verbose, print_level=MadNLPCore.INFO, options...)
-    level = iszero(verbose) ? MadNLPCore.ERROR : print_level
+function madncl(nlp; verbose, options...)
     if !NLPModels.get_hess_available(nlp)
         options = (; hessian_approximation=MadNLPCore.CompactLBFGS, options...)
     end
-    solver = MadNCL.NCLSolver(nlp; print_level=level, options...)
-    result = MadNCL.solve!(solver; verbose=!iszero(verbose) && solver.options.verbose)
+    result = MadNCL.madncl(nlp; verbose, options...)
     stats = SolverCore.GenericExecutionStats(nlp)
     SolverCore.set_status!(stats, STATUSES[result.status])
     SolverCore.set_solution!(stats, result.solution)

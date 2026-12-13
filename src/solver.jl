@@ -468,9 +468,14 @@ end
 
 function madncl(
     nlp::NLPModels.AbstractNLPModel;
+    verbose=true,
     options...
 )
+    silent = iszero(verbose)
+    if silent
+        options = (; options..., print_level=MadNLPCore.ERROR)
+    end
     solver = NCLSolver(nlp; options...)
-    return solve!(solver)
+    return solve!(solver; verbose=!silent && solver.options.verbose)
 end
 
